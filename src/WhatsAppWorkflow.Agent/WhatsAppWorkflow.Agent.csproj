@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\WhatsAppWorkflow.Application\WhatsAppWorkflow.Application.csproj" />
+    <ProjectReference Include="..\WhatsAppWorkflow.Domain\WhatsAppWorkflow.Domain.csproj" />
+    <ProjectReference Include="..\WhatsAppWorkflow.SharedKernel\WhatsAppWorkflow.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>

@@ -1,5 +1,8 @@
 using MediatR;
+using WhatsAppWorkflow.Agent.Contracts.Requests;
+using WhatsAppWorkflow.Agent.Contracts.Tools;
 using WhatsAppWorkflow.Domain;
+using WhatsAppWorkflow.SharedKernel;
 
 namespace WhatsAppWorkflow.Application;
 
@@ -141,7 +144,8 @@ internal sealed class AdvanceFlowExecutionCommandHandler(
 internal sealed class ReceiveWhatsAppWebhookCommandHandler(
     IConversationSessionRepository conversationSessionRepository,
     ICurrentTenantProvider currentTenantProvider,
-    IAgentOrchestrator agentOrchestrator,
+    IAgentGateway agentGateway,
+    IMessagePublisher messagePublisher,
     IUnitOfWork unitOfWork)
     : IRequestHandler<ReceiveWhatsAppWebhookCommand, ReceiveWhatsAppWebhookResult>
 {
@@ -163,12 +167,51 @@ internal sealed class ReceiveWhatsAppWebhookCommandHandler(
 
         if (!string.IsNullOrWhiteSpace(request.MessageText))
         {
-            await agentOrchestrator.PreviewIntentAsync(request.MessageText, cancellationToken);
+            await messagePublisher.PublishAsync(
+                new AgentInteractionRequestedEvent(
+                    session.Id,
+                    tenantId.Value,
+                    request.MessageText,
+                    DateTimeOffset.UtcNow),
+                cancellationToken);
+
+            var response = await agentGateway.ProcessMessageAsync(
+                new AgentProcessMessageRequest(
+                    tenantId.Value,
+                    session.Id,
+                    flowExecutionId: null,
+                    phoneNumber.Value,
+                    request.MessageText,
+                    AllowedTools,
+                    new Dictionary<string, string?>
+                    {
+                        ["source"] = "whatsapp-webhook"
+                    }),
+                cancellationToken);
+
+            await messagePublisher.PublishAsync(
+                new AgentInteractionCompletedEvent(
+                    session.Id,
+                    tenantId.Value,
+                    response.Intent.IntentType.ToString(),
+                    response.ToolDecision.DecisionType.ToString(),
+                    response.ReplyMessage,
+                    DateTimeOffset.UtcNow),
+                cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new ReceiveWhatsAppWebhookResult(session.Id, true, "Webhook accepted.");
     }
+
+    private static readonly string[] AllowedTools =
+    [
+        AgentToolName.StartFlow.ToString(),
+        AgentToolName.AdvanceFlow.ToString(),
+        AgentToolName.UpdateField.ToString(),
+        AgentToolName.GetSubmissionStatus.ToString(),
+        AgentToolName.RequestHumanReview.ToString()
+    ];
 }
 
 internal sealed class RegisterAttachmentCommandHandler(
@@ -240,5 +283,47 @@ internal sealed class AnalyzePaymentProofCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new AnalyzePaymentProofResult(attachment.Id, validationStatus, analysis.Amount, analysis.PixTransactionId, pixValidation.Reason);
+    }
+}
+
+internal sealed class UpdateSubmissionFieldCommandHandler(
+    ISubmissionRepository submissionRepository,
+    IUnitOfWork unitOfWork)
+    : IRequestHandler<UpdateSubmissionFieldCommand, UpdateSubmissionFieldResult>
+{
+    public async Task<UpdateSubmissionFieldResult> Handle(UpdateSubmissionFieldCommand request, CancellationToken cancellationToken)
+    {
+        var submission = await submissionRepository.GetByIdAsync(new SubmissionId(request.SubmissionId), cancellationToken)
+            ?? throw new InvalidOperationException($"Submission {request.SubmissionId} was not found.");
+
+        submission.SetField(request.Key, request.Value);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new UpdateSubmissionFieldResult(request.SubmissionId, request.Key, request.Value);
+    }
+}
+
+internal sealed class GetSubmissionStatusQueryHandler(ISubmissionRepository submissionRepository)
+    : IRequestHandler<GetSubmissionStatusQuery, GetSubmissionStatusResult>
+{
+    public async Task<GetSubmissionStatusResult> Handle(GetSubmissionStatusQuery request, CancellationToken cancellationToken)
+    {
+        var submission = await submissionRepository.GetByIdAsync(new SubmissionId(request.SubmissionId), cancellationToken)
+            ?? throw new InvalidOperationException($"Submission {request.SubmissionId} was not found.");
+
+        var fields = submission.Fields.ToDictionary(x => x.Key, x => x.Value);
+        return new GetSubmissionStatusResult(submission.Id.Value, submission.Status, fields);
+    }
+}
+
+internal sealed class RequestHumanReviewCommandHandler
+    : IRequestHandler<RequestHumanReviewCommand, RequestHumanReviewResult>
+{
+    public Task<RequestHumanReviewResult> Handle(RequestHumanReviewCommand request, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(new RequestHumanReviewResult(
+            request.FlowExecutionId,
+            "queued",
+            string.IsNullOrWhiteSpace(request.Reason) ? "Manual review requested by agent tool." : request.Reason));
     }
 }

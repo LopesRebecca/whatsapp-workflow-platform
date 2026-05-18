@@ -29,8 +29,14 @@ public sealed record RegisterAttachmentResult(Guid AttachmentId, string StorageK
 public sealed record AnalyzePaymentProofCommand(Guid AttachmentId) : IRequest<AnalyzePaymentProofResult>;
 public sealed record AnalyzePaymentProofResult(Guid AttachmentId, PaymentValidationStatus Status, decimal? Amount, string? PixTransactionId, string Reason);
 
-public sealed record AgentIntentPreviewRequest(string Message);
-public sealed record AgentIntentPreviewResult(AgentIntentType IntentType, string Reason, IReadOnlyCollection<string> AllowedTools);
+public sealed record UpdateSubmissionFieldCommand(Guid SubmissionId, string Key, string Value) : IRequest<UpdateSubmissionFieldResult>;
+public sealed record UpdateSubmissionFieldResult(Guid SubmissionId, string Key, string Value);
+
+public sealed record GetSubmissionStatusQuery(Guid SubmissionId) : IRequest<GetSubmissionStatusResult>;
+public sealed record GetSubmissionStatusResult(Guid SubmissionId, SubmissionStatus Status, IReadOnlyDictionary<string, string?> Fields);
+
+public sealed record RequestHumanReviewCommand(Guid FlowExecutionId, string? Reason) : IRequest<RequestHumanReviewResult>;
+public sealed record RequestHumanReviewResult(Guid FlowExecutionId, string ReviewStatus, string? Reason);
 
 public sealed record StoredAttachment(string StorageKey, Uri Location);
 

@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using WhatsAppWorkflow.Agent.Contracts.Requests;
+using WhatsAppWorkflow.Agent.Contracts.Responses;
 using WhatsAppWorkflow.Domain;
 using WhatsAppWorkflow.SharedKernel;
 
@@ -56,10 +58,12 @@ public interface IWhatsAppMessageSender
     Task SendTextAsync(PhoneNumber phoneNumber, string message, CancellationToken cancellationToken);
 }
 
-public interface IAgentOrchestrator
+public interface IAgentGateway
 {
-    Task<AgentIntentPreviewResult> PreviewIntentAsync(string input, CancellationToken cancellationToken);
-    Task<AgentIntentPreviewResult> RegisterInteractionAsync(Guid flowExecutionId, string input, CancellationToken cancellationToken);
+    Task<AgentProcessMessageResponse> ProcessMessageAsync(AgentProcessMessageRequest request, CancellationToken cancellationToken);
+    Task<AgentIntentResult> ClassifyIntentAsync(AgentClassifyIntentRequest request, CancellationToken cancellationToken);
+    Task<AgentExtractedFieldsResponse> ExtractFieldsAsync(AgentExtractFieldsRequest request, CancellationToken cancellationToken);
+    Task<AgentAnalyzePaymentProofResponse> AnalyzePaymentProofAsync(AgentAnalyzePaymentProofRequest request, CancellationToken cancellationToken);
 }
 
 public interface IPaymentProofAnalyzer

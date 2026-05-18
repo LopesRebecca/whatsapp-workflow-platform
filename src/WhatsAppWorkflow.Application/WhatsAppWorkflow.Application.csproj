@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\WhatsAppWorkflow.Agent.Contracts\WhatsAppWorkflow.Agent.Contracts.csproj" />
     <ProjectReference Include="..\WhatsAppWorkflow.Domain\WhatsAppWorkflow.Domain.csproj" />
     <ProjectReference Include="..\WhatsAppWorkflow.SharedKernel\WhatsAppWorkflow.SharedKernel.csproj" />
   </ItemGroup>

@@ -58,6 +58,9 @@ services:
       Minio__SecretKey: minioadmin
       WhatsApp__VerifyToken: local-verify-token
       WhatsApp__AccessToken: replace-me
+      Agent__BaseUrl: http://agent:8000
+      Agent__ApiKey: dev-agent-key
+      InternalAgent__ApiKey: dev-internal-agent-key
       OpenAI__ApiKey: replace-me
     ports:
       - "8080:8080"
@@ -66,6 +69,9 @@ services:
       - redis
       - rabbitmq
       - minio
+    # future external agent service:
+    # agent:
+    #   image: your-python-agent-image
 
   worker:
     build:

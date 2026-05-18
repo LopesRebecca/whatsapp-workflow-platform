@@ -13,5 +13,3 @@ public sealed record AttachmentReceivedEvent(Guid AttachmentId, SubmissionId Sub
 public sealed record PaymentProofReceivedEvent(Guid AttachmentId, SubmissionId SubmissionId, DateTimeOffset OccurredAt) : IDomainEvent;
 
 public sealed record PaymentValidationCompletedEvent(Guid PaymentValidationId, Guid PaymentId, PaymentValidationStatus Status, DateTimeOffset OccurredAt) : IDomainEvent;
-
-public sealed record AgentInteractionRequestedEvent(Guid FlowExecutionId, AgentIntentType IntentType, string Input, DateTimeOffset OccurredAt) : IDomainEvent;

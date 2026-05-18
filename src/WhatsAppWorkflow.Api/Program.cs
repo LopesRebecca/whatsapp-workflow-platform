@@ -1,6 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
 using Serilog;
+using WhatsAppWorkflow.Agent.Contracts.Requests;
 using WhatsAppWorkflow.Application;
 using WhatsAppWorkflow.Domain;
 using WhatsAppWorkflow.Infrastructure;
@@ -93,10 +96,43 @@ app.MapGet("/api/conversations/{phoneNumber}", async (string phoneNumber, ICurre
     return conversation is null ? Results.NotFound() : Results.Ok(conversation);
 });
 
-app.MapPost("/api/agent/intent/preview", async (AgentIntentPreviewRequest request, IAgentOrchestrator orchestrator, CancellationToken cancellationToken) =>
+app.MapPost("/api/agent/intent/preview", async (AgentClassifyIntentRequest request, IAgentGateway agentGateway, CancellationToken cancellationToken) =>
 {
-    var result = await orchestrator.PreviewIntentAsync(request.Message, cancellationToken);
+    var result = await agentGateway.ClassifyIntentAsync(request, cancellationToken);
     return Results.Ok(result);
+});
+
+var internalAgentGroup = app.MapGroup("/internal/agent/tools")
+    .AddEndpointFilter<InternalAgentKeyEndpointFilter>();
+
+internalAgentGroup.MapPost("/start-flow", async (InternalAgentStartFlowRequest request, ISender sender, CancellationToken cancellationToken) =>
+{
+    var result = await sender.Send(new StartFlowExecutionCommand(request.FlowId, request.PhoneNumber), cancellationToken);
+    return Results.Ok(result);
+});
+
+internalAgentGroup.MapPost("/advance-flow", async (InternalAgentAdvanceFlowRequest request, ISender sender, CancellationToken cancellationToken) =>
+{
+    var result = await sender.Send(new AdvanceFlowExecutionCommand(request.FlowExecutionId, request.StepKey, request.Answer), cancellationToken);
+    return Results.Ok(result);
+});
+
+internalAgentGroup.MapPost("/update-field", async (InternalAgentUpdateFieldRequest request, ISender sender, CancellationToken cancellationToken) =>
+{
+    var result = await sender.Send(new UpdateSubmissionFieldCommand(request.SubmissionId, request.Key, request.Value), cancellationToken);
+    return Results.Ok(result);
+});
+
+internalAgentGroup.MapPost("/get-submission-status", async (InternalAgentGetSubmissionStatusRequest request, ISender sender, CancellationToken cancellationToken) =>
+{
+    var result = await sender.Send(new GetSubmissionStatusQuery(request.SubmissionId), cancellationToken);
+    return Results.Ok(result);
+});
+
+internalAgentGroup.MapPost("/request-human-review", async (InternalAgentRequestHumanReviewRequest request, ISender sender, CancellationToken cancellationToken) =>
+{
+    var result = await sender.Send(new RequestHumanReviewCommand(request.FlowExecutionId, request.Reason), cancellationToken);
+    return Results.Accepted($"/internal/agent/tools/request-human-review/{request.FlowExecutionId}", result);
 });
 
 // TODO: add JWT authentication, tenant authorization, and tenant resolution middleware.
@@ -104,3 +140,29 @@ app.MapPost("/api/agent/intent/preview", async (AgentIntentPreviewRequest reques
 app.Run();
 
 public partial class Program;
+
+internal sealed record InternalAgentStartFlowRequest(Guid FlowId, string PhoneNumber);
+internal sealed record InternalAgentAdvanceFlowRequest(Guid FlowExecutionId, string StepKey, string Answer);
+internal sealed record InternalAgentUpdateFieldRequest(Guid SubmissionId, string Key, string Value);
+internal sealed record InternalAgentGetSubmissionStatusRequest(Guid SubmissionId);
+internal sealed record InternalAgentRequestHumanReviewRequest(Guid FlowExecutionId, string? Reason);
+
+internal sealed class InternalAgentKeyEndpointFilter(IOptions<InternalAgentOptions> options) : IEndpointFilter
+{
+    public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var expectedApiKey = options.Value.ApiKey;
+        if (string.IsNullOrWhiteSpace(expectedApiKey))
+        {
+            return ValueTask.FromResult<object?>(TypedResults.Problem("InternalAgent:ApiKey is not configured.", statusCode: StatusCodes.Status500InternalServerError));
+        }
+
+        var providedApiKey = context.HttpContext.Request.Headers["X-Internal-Agent-Key"].ToString();
+        if (!string.Equals(providedApiKey, expectedApiKey, StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult<object?>(TypedResults.Unauthorized());
+        }
+
+        return next(context);
+    }
+}

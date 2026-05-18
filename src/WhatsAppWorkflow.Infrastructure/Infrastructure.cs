@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using WhatsAppWorkflow.Agent;
 using WhatsAppWorkflow.Application;
 using WhatsAppWorkflow.Domain;
 using WhatsAppWorkflow.SharedKernel;
@@ -16,6 +15,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Postgres");
+        services.AddAgentIntegration(configuration);
 
         services.AddDbContext<WorkflowDbContext>(options =>
         {
@@ -38,7 +38,6 @@ public static class DependencyInjection
         services.AddScoped<IAttachmentStorage, MinioAttachmentStorage>();
         services.AddScoped<IMessagePublisher, RabbitMqMessagePublisher>();
         services.AddScoped<IWhatsAppMessageSender, StubWhatsAppMessageSender>();
-        services.AddScoped<IAgentOrchestrator, KeywordBasedAgentOrchestrator>();
         services.AddScoped<IPaymentProofAnalyzer, StubPaymentProofAnalyzer>();
         services.AddScoped<IPixValidationService, StubPixValidationService>();
         services.AddScoped<ICurrentTenantProvider, HttpContextCurrentTenantProvider>();

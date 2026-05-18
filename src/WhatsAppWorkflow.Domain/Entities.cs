@@ -377,7 +377,7 @@ public sealed class AgentInteraction : AggregateRoot<Guid>
         Output = output?.Trim();
         CreatedAt = DateTimeOffset.UtcNow;
 
-        Raise(new AgentInteractionRequestedEvent(flowExecutionId, intentType, input, CreatedAt));
+        Raise(new AgentInteractionRequestedEvent(flowExecutionId, Guid.Empty, input, CreatedAt));
     }
 
     public Guid FlowExecutionId { get; private set; }

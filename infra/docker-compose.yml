@@ -69,9 +69,23 @@ services:
       - redis
       - rabbitmq
       - minio
-    # future external agent service:
-    # agent:
-    #   image: your-python-agent-image
+
+  agent:
+    build:
+      context: ../agent-python
+    container_name: whatsapp-workflow-agent
+    ports:
+      - "8000:8000"
+    environment:
+      AGENT_API_KEY: dev-agent-key
+      BACKEND_INTERNAL_BASE_URL: http://api:8080
+      BACKEND_INTERNAL_API_KEY: dev-internal-agent-key
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      AGENT_MODEL: gpt-4.1-mini
+      ENVIRONMENT: Development
+    depends_on:
+      - api
+      - redis
 
   worker:
     build:

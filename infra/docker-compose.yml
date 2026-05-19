@@ -72,7 +72,7 @@ services:
 
   agent:
     build:
-      context: ../agent-python
+      context: ../../agent-python
     container_name: whatsapp-workflow-agent
     ports:
       - "8000:8000"

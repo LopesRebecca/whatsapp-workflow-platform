@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+.vscode/
+TestResults/
+.idea/
+.DS_Store
+*.user
+*.suo
+*.cache
+*.log
+*.db
+docker-data/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/

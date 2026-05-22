@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: whatsapp-workflow-postgres
+    environment:
+      POSTGRES_DB: whatsapp_workflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: whatsapp-workflow-redis
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: whatsapp-workflow-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  minio:
+    image: minio/minio:latest
+    container_name: whatsapp-workflow-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: src/WhatsAppWorkflow.Api/Dockerfile
+    container_name: whatsapp-workflow-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=whatsapp_workflow;Username=postgres;Password=postgres
+      Redis__ConnectionString: redis:6379
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: guest
+      RabbitMq__Password: guest
+      Minio__Endpoint: http://minio:9000
+      Minio__AccessKey: minioadmin
+      Minio__SecretKey: minioadmin
+      WhatsApp__VerifyToken: local-verify-token
+      WhatsApp__AccessToken: replace-me
+      Agent__BaseUrl: http://agent:8000
+      Agent__ApiKey: dev-agent-key
+      InternalAgent__ApiKey: dev-internal-agent-key
+      OpenAI__ApiKey: replace-me
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+      - minio
+
+  agent:
+    build:
+      context: ../../agent-python
+    container_name: whatsapp-workflow-agent
+    ports:
+      - "8000:8000"
+    environment:
+      AGENT_API_KEY: dev-agent-key
+      BACKEND_INTERNAL_BASE_URL: http://api:8080
+      BACKEND_INTERNAL_API_KEY: dev-internal-agent-key
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      AGENT_MODEL: gpt-4.1-mini
+      ENVIRONMENT: Development
+    depends_on:
+      - api
+      - redis
+
+  worker:
+    build:
+      context: ..
+      dockerfile: src/WhatsAppWorkflow.Workers/Dockerfile
+    container_name: whatsapp-workflow-worker
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=whatsapp_workflow;Username=postgres;Password=postgres
+      Redis__ConnectionString: redis:6379
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: guest
+      RabbitMq__Password: guest
+      Minio__Endpoint: http://minio:9000
+      Minio__AccessKey: minioadmin
+      Minio__SecretKey: minioadmin
+      WhatsApp__VerifyToken: local-verify-token
+      WhatsApp__AccessToken: replace-me
+      OpenAI__ApiKey: replace-me
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+      - minio
+
+volumes:
+  postgres_data:
+  minio_data:
